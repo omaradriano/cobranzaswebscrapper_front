@@ -53,6 +53,9 @@ const ContextProvider = ({ children }: { children: React.ReactNode }) => {
         location.pathname === "/home" 
         || location.pathname === "/auth/signin" 
         || location.pathname === "/privacy" 
+        || location.pathname === "/pricing" 
+        || location.pathname === "/support" 
+        || location.pathname === "/success_payment" 
         || location.pathname === '/auth/loggedin'
         || location.pathname === '/auth/register'
         || location.pathname === '/auth/setpassword'
@@ -60,7 +63,7 @@ const ContextProvider = ({ children }: { children: React.ReactNode }) => {
         || location.pathname === '/auth/registercompleted'
         || location.pathname === '/auth/resetpasswordcompleted'
         || location.pathname === '/auth/verifiedaccount'
-        || location.pathname === 'auth/resetpasswordemailsended'
+        || location.pathname === '/auth/resetpasswordemailsended'
         || location.pathname === '/auth/resetpasswordinitflow';
         
       if (!session_token) {
@@ -108,6 +111,24 @@ const ContextProvider = ({ children }: { children: React.ReactNode }) => {
 
         setSession(session_data.payload);
         setIsAuthenticated(true);
+
+        // Verificar estado de suscripción (requiere endpoint GET /v1/api/subscription_status)
+        try {
+          const sub_req = await fetch(
+            `${import.meta.env.VITE_API_SERVER_URL}/v1/api/subscription_status`,
+            {
+              method: "GET",
+              headers: { Authorization: `Bearer ${session_token}` },
+            },
+          );
+          if (sub_req.ok) {
+            const sub_data: { success: boolean; payload: { is_subscribed: boolean } } =
+              await sub_req.json();
+            setIsSubscribed(sub_data.payload?.is_subscribed ?? false);
+          }
+        } catch {
+          // El endpoint aún no existe o falló; mantiene isSubscribed en false
+        }
       } catch (error) {
         console.error("Error de conexión con el servidor Go:", error);
         setIsAuthenticated(false);

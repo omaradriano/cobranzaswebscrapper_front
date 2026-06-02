@@ -1,15 +1,14 @@
-import React, { useContext } from "react";
+import React, { useContext, useState } from "react";
 import styled, { keyframes } from "styled-components";
-import { NavLink } from "react-router";
+import { NavLink, useNavigate } from "react-router";
 import Icon from "./icon";
 import {
   textTheme__css,
   sectionTheme__css,
   sectionBorderTheme__css,
   MayorText,
-  MinorText,
 } from "../styles/CssComponents";
-import { SubscriptionContext } from "../Context/ContextConfig";
+import { AuthContext, SubscriptionContext } from "../Context/ContextConfig";
 
 // ── Animations ───────────────────────────────────────────────────────────────
 const fadeUp = keyframes`
@@ -207,7 +206,9 @@ const CheckoutButton = styled.button`
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  transition: opacity 0.2s, transform 0.15s;
+  transition:
+    opacity 0.2s,
+    transform 0.15s;
 
   &:hover {
     opacity: 0.88;
@@ -332,10 +333,57 @@ const Pricing: React.FC = () => {
   const subscription = useContext(SubscriptionContext);
   const isSubscribed = subscription?.isSubscribed ?? false;
 
-  const handleCheckout = () => {
-    // TODO: Implementar lógica de Stripe Checkout aquí
-    // Ejemplo: redirigir a la sesión de checkout de Stripe
-    console.log("Iniciar checkout de Stripe");
+  // Estados para controlar el flujo de la petición
+  const [loading, setLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const auth = useContext(AuthContext)
+  const navigate = useNavigate()
+
+  const handleCheckout = async () => {
+    setLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const session_token = localStorage.getItem("session_jwt");
+      if (!session_token) {
+        auth?.setIsAuthenticated(false);
+        navigate("/home");
+        return null;
+      }
+
+      const response = await fetch(`${import.meta.env.VITE_API_SERVER_URL}/v1/api/create_suscription_payment`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session_token}`,
+        },
+        body: JSON.stringify({
+          amount: 10000,
+          currency: 'mxn',
+          description: 'Descripción para pago mensual jeje'
+        }),
+      });
+
+      const data = await response.json();
+
+      console.log(data);
+
+      if (response.ok && data.payload.url) {
+        // Redirección inmediata a la pasarela segura de Stripe
+        window.location.href = data.payload.url;
+      } else {
+        setErrorMessage(
+          data.message ||
+            "No se pudo iniciar el proceso de pago. Inténtalo de nuevo.",
+        );
+        setLoading(false);
+      }
+    } catch (error) {
+      console.error("Error al conectar con el servidor de pagos:", error);
+      setErrorMessage("Hubo un problema de conexión con el servidor.");
+      setLoading(false);
+    }
   };
 
   return (
@@ -374,14 +422,22 @@ const Pricing: React.FC = () => {
 
           <PriceRow>
             <PriceCurrency>$</PriceCurrency>
-            <PriceAmount>299</PriceAmount>
+            <PriceAmount>99</PriceAmount>
             <PricePeriod>/ mes</PricePeriod>
           </PriceRow>
-          <PricingNote>Facturado mensualmente · Cancela cuando quieras</PricingNote>
+          <PricingNote>
+            Facturado mensualmente · Cancela cuando quieras
+          </PricingNote>
 
           <Divider />
 
-          <MayorText style={{ fontSize: "0.8rem", marginBottom: "0.75rem", color: "#888" }}>
+          <MayorText
+            style={{
+              fontSize: "0.8rem",
+              marginBottom: "0.75rem",
+              color: "#888",
+            }}
+          >
             Incluye:
           </MayorText>
           <FeaturesList>
@@ -395,15 +451,29 @@ const Pricing: React.FC = () => {
             ))}
           </FeaturesList>
 
+          {/* Mostrar mensaje de error si la API de Go falla */}
+          {errorMessage && (
+            <div
+              style={{
+                color: "#ef4444",
+                fontSize: "0.85rem",
+                marginBottom: "1rem",
+                textAlign: "center",
+              }}
+            >
+              {errorMessage}
+            </div>
+          )}
+
           {isSubscribed ? (
             <AlreadySubscribed>
               <Icon iconName="CheckCircle" size={18} />
               Suscripción activa
             </AlreadySubscribed>
           ) : (
-            <CheckoutButton onClick={handleCheckout}>
+            <CheckoutButton onClick={handleCheckout} disabled={loading}>
               <Icon iconName="CreditCard" size={18} customColor="#fff" />
-              Suscribirme ahora
+              {loading ? "Redirigiendo a Stripe..." : "Suscribirme ahora"}
             </CheckoutButton>
           )}
         </PlanCard>

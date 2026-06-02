@@ -12,6 +12,7 @@ import Calendar from "./components/calendar/Calendar";
 import PrivacyPolicy from "./components/PrivacyPolicy";
 import Pricing from "./components/Pricing";
 import Support from "./components/Support";
+import SuccessPayment from "./components/SuccessPayment";
 
 function App() {
   return (
@@ -36,6 +37,7 @@ function App() {
         <Route path="privacy" element={<PrivacyPolicy />}></Route>
         <Route path="pricing" element={<Pricing />}></Route>
         <Route path="support" element={<Support />}></Route>
+        <Route path="success_payment" element={<SuccessPayment />}></Route>
       </Routes>
     </ContextProvider>
   );

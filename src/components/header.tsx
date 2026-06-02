@@ -67,7 +67,7 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
       <DesktopView>
         <CustomNavLink to="/privacy">Privacidad</CustomNavLink>
         <CustomNavLink to="/pricing">Precios</CustomNavLink>
-        <CustomNavLink to="/support">Soporte</CustomNavLink>
+        {/* <CustomNavLink to="/support">Soporte</CustomNavLink> */}
 
         {isAuthenticated ? (
           <>
