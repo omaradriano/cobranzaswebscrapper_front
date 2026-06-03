@@ -13,11 +13,13 @@ import PrivacyPolicy from "./components/PrivacyPolicy";
 import Pricing from "./components/Pricing";
 import Support from "./components/Support";
 import SuccessPayment from "./components/SuccessPayment";
+import Alert from "./components/modalAlert";
 
 function App() {
   return (
     <ContextProvider>
       <GlobalStyleWithTheme />
+      <Alert />
       <Header />
       {/* <Route path="Auth" element={<AuthView mode="SignIn" />}></Route> */}
       <Routes>

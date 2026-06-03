@@ -1,8 +1,10 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
-import styled from "styled-components";
+import { createPortal } from "react-dom";
+import styled, { keyframes } from "styled-components";
 import {
   ButtonConf__SC,
-  CardComponent__SC,
+  sectionTheme__css,
+  sectionBorderTheme__css,
   textTheme__css,
 } from "../styles/CssComponents";
 import type { CardType } from "../Types/types";
@@ -21,18 +23,13 @@ export interface SpanCardProps {
     paid_period: string;
     num_poliza: string;
   };
-  parentContainer: parentType;
+  parentContainer: "Row" | "Modal" | null;
 }
-
-type parentType = "Row" | "Modal" | null;
 
 function DefineCounterColor(count: number | string, limit: number): CardType {
   if (typeof count === "string") return "Default";
-  if (count <= limit && count > 0) {
-    return "Warning";
-  } else if (count <= 0) {
-    return "Danger";
-  }
+  if (count <= limit && count > 0) return "Warning";
+  if (count <= 0) return "Danger";
   return "Success";
 }
 
@@ -41,48 +38,64 @@ const CounterCard: React.FC<SpanCardProps> = ({
   count,
   paymentdata,
   includePayment = false,
-  parentContainer = null,
 }) => {
-  const [showOptions, setShowOptions] = useState<boolean>(false);
+  const [showOptions, setShowOptions] = useState(false);
+  const [dropdownPos, setDropdownPos] = useState({ top: 0, right: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const alertContext = useContext(AlertContext);
-  // const auth = useContext(AuthContext);
   const dataChanged = useContext(DataChangedContext);
 
+  // Cierra el dropdown solo al hacer click fuera de la card y del dropdown
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    if (!showOptions) return;
+
+    const handleOutside = (e: MouseEvent) => {
       if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setShowOptions(false);
-      }
+        containerRef.current?.contains(e.target as Node) ||
+        dropdownRef.current?.contains(e.target as Node)
+      ) return;
+      setShowOptions(false);
     };
 
-    document.addEventListener("click", handleClickOutside, true);
+    const closeOnce = () => setShowOptions(false);
+
+    document.addEventListener("mousedown", handleOutside);
+    window.addEventListener("scroll", closeOnce, { once: true });
+    window.addEventListener("resize", closeOnce, { once: true });
+
     return () => {
-      document.removeEventListener("click", handleClickOutside, true);
+      document.removeEventListener("mousedown", handleOutside);
     };
-  }, []);
+  }, [showOptions]);
 
-  // Encapsulamos la petición en una función limpia
+  const handleToggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!showOptions && containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      setDropdownPos({
+        top: rect.bottom + 6,
+        right: window.innerWidth - rect.right,
+      });
+    }
+    setShowOptions((prev) => !prev);
+  };
+
   const handleConfirmPayment = async () => {
     try {
-      const options = {
-        method: "PATCH",
-        body: JSON.stringify({
-          poliza: paymentdata.poliza,
-          paid_period: paymentdata.paid_period,
-        }),
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("session_jwt")}`,
-        },
-      };
-
       const response = await fetch(
         `${import.meta.env.VITE_API_SERVER_URL}/v1/payments/poliza`,
-        options,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            poliza: paymentdata.poliza,
+            paid_period: paymentdata.paid_period,
+          }),
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("session_jwt")}`,
+          },
+        },
       );
       const res = await response.json();
 
@@ -90,24 +103,19 @@ const CounterCard: React.FC<SpanCardProps> = ({
         throw new Error(res.message || "Error al procesar el pago");
       }
 
-      // 💡 Actualización usando el callback funcional seguro que reacciona al contador
       dataChanged?.setDataHasChanged((prev) => prev + 1);
 
       alertContext?.setAlertOptions({
         message: "Se ha completado el pago",
         title: "Pago confirmado",
         type: "success",
-        onConfirm: () => {
-          alertContext.setShowAlert(false);
-        },
+        onConfirm: () => alertContext.setShowAlert(false),
       });
       alertContext?.setShowAlert(true);
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Error desconocido";
       alertContext?.setAlertOptions({
         title: "Confirmación de pago",
-        message: errorMessage,
+        message: error instanceof Error ? error.message : "Error desconocido",
         type: "error",
       });
       alertContext?.setShowAlert(true);
@@ -115,9 +123,8 @@ const CounterCard: React.FC<SpanCardProps> = ({
   };
 
   const triggerAlertModal = (e: React.MouseEvent) => {
-    e.stopPropagation(); // 💡 CRÍTICO: Evita que el contenedor vuelva a abrir el menú al hacer clic
-    setShowOptions(false); // Cerramos el dropdown para limpiar la pantalla antes del Alert
-
+    e.stopPropagation();
+    setShowOptions(false);
     alertContext?.setAlertOptions({
       title: "Confirmación de pago",
       message: `¿Desea confirmar pago para la póliza ${paymentdata.num_poliza}?`,
@@ -131,113 +138,123 @@ const CounterCard: React.FC<SpanCardProps> = ({
     <CounterCardCustom
       ref={containerRef}
       $type={!includePayment ? "Default" : DefineCounterColor(count, 5)}
-      onClick={() => setShowOptions((prev) => !prev)} // Alterna apertura/cierre de forma segura
+      onClick={handleToggle}
     >
       {!includePayment ? (
-        <NoRegisterPaymentLabel>
-          <p style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-            {label ?? ""} {label ? ":" : ""}{" "}
-            <span style={{ fontSize: "22px", width: "max-content" }}>
-              {count}
-            </span>
-            <Icon iconName="Warning" size={24} isButton customColor="#fb8d0f" />
-          </p>
-        </NoRegisterPaymentLabel>
+        <CardRow>
+          {label && <CardLabel>{label}:</CardLabel>}
+          <CardCount>{count}</CardCount>
+          <Icon iconName="Warning" size={16} isButton customColor="#fb8d0f" />
+        </CardRow>
       ) : (
-        <p>
-          {label ?? ""} {label ? ":" : ""} <span>{count}</span>
-          <Icon iconName="MoreHoriz" size={24} isButton />
-        </p>
+        <CardRow>
+          {label && <CardLabel>{label}:</CardLabel>}
+          <CardCount>{count}</CardCount>
+          <Icon iconName="MoreHoriz" size={16} isButton />
+        </CardRow>
       )}
 
-      <CounterCardOptions
-        $isVisible={showOptions}
-        $parent={parentContainer ?? "Row"}
-        onClick={(e) => e.stopPropagation()} // Evita cerrar el menú si se hace clic en el área vacía del dropdown
-      >
-        <CounterCardOption onClick={triggerAlertModal}>
-          Marcar como pagado <Icon iconName="Check" size={24} />
-        </CounterCardOption>
-      </CounterCardOptions>
+      {showOptions &&
+        createPortal(
+          <OptionsDropdown
+            ref={dropdownRef}
+            $top={dropdownPos.top}
+            $right={dropdownPos.right}
+          >
+            <OptionItem onClick={triggerAlertModal}>
+              <Icon iconName="Check" size={15} customColor="#22c55e" />
+              <span>Marcar como pagado</span>
+            </OptionItem>
+          </OptionsDropdown>,
+          document.body,
+        )}
     </CounterCardCustom>
   );
 };
 
-// ==========================================
-// LOS STYLED COMPONENTS QUEDAN INTACTOS
-// ==========================================
-
-const CounterCardOption = styled.p`
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 10px;
-  border-radius: 8px;
-
-  &:hover {
-    background-color: green;
-  }
+// ── Animations ────────────────────────────────────────────────────────────────
+const fadeDown = keyframes`
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
 `;
 
-const CounterCardOptions = styled.div<{
-  $isVisible: boolean;
-  $parent: parentType;
-}>`
-  display: ${(p) => (p.$isVisible ? "flex" : "none")};
-  position: absolute;
-  right: ${(p) => (p.$parent === "Modal" ? "-150%" : "250%")};
-  top: -6px;
-  ${CardComponent__SC}
-  padding: 5px 5px;
-  height: fit-content;
-  width: max-content;
-
-  & > span:hover {
-    background-color: white;
-  }
-  transform: translateX(50%);
-`;
-
+// ── Styles ────────────────────────────────────────────────────────────────────
 const CounterCardCustom = styled.div<{ $type: CardType }>`
-  display: flex; /* 💡 Corregido de 'none' a 'flex' por si acaso, adáptalo si dependías del none */
+  display: flex;
   position: relative;
-  flex-direction: row;
   align-items: center;
-  height: fit-content;
   justify-content: center;
+  height: fit-content;
   border-radius: 6px;
   padding: 5px 10px;
   width: fit-content;
   min-width: 75px;
   ${ButtonConf__SC}
-  opacity: 0.8;
+  opacity: 0.9;
   cursor: pointer;
-
   ${textTheme__css}
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: opacity 0.15s;
 
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-
-  & > p {
-    display: flex;
-    align-items: center;
-    font-size: clamp(14px, 1.5vw, 1rem);
-    height: 24px;
-    gap: 5px;
-
-    & > span {
-      font-size: 22px;
-    }
+  &:hover {
+    opacity: 1;
   }
 `;
 
-const NoRegisterPaymentLabel = styled.div`
+const CardRow = styled.div`
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
+  font-size: clamp(13px, 1.5vw, 15px);
+`;
+
+const CardLabel = styled.span`
+  font-size: inherit;
+`;
+
+const CardCount = styled.span`
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+`;
+
+const OptionsDropdown = styled.div<{ $top: number; $right: number }>`
+  position: fixed;
+  top: ${(p) => p.$top}px;
+  right: ${(p) => p.$right}px;
+  z-index: 9999;
+  min-width: 190px;
+  border-radius: 10px;
+  padding: 5px;
+  ${sectionTheme__css}
+  ${sectionBorderTheme__css}
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  animation: ${fadeDown} 0.18s ease;
+`;
+
+const OptionItem = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
   ${textTheme__css}
-  font-size: clamp(14px, 1.5vw, 1rem);
-  color: #000000b0;
+  transition: background 0.15s;
+  text-align: left;
+
+  &:hover {
+    background: ${(p) =>
+      p.theme.mode === "Dark"
+        ? "rgba(34, 197, 94, 0.12)"
+        : "rgba(34, 197, 94, 0.1)"};
+    color: #16a34a;
+  }
 `;
 
 export default CounterCard;

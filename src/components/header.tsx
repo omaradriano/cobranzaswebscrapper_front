@@ -4,6 +4,8 @@ import headerlogo from "@/assets/react.svg";
 import Icon from "./icon";
 import {
   AuthContext,
+  SubscriptionContext,
+  AlertContext,
   type UserMode,
 } from "../Context/ContextConfig";
 import {
@@ -27,16 +29,26 @@ export interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
   const navigate = useNavigate();
   const auth = useContext(AuthContext);
+  const subscription = useContext(SubscriptionContext);
+  const alert = useContext(AlertContext);
+
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
   const menuRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   const isAuthenticated = auth?.session != null;
+  const isSubscribed = subscription?.isSubscribed ?? false;
 
-  // Cerrar el menú al hacer click fuera
+  // Cerrar menús al hacer click fuera
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
+      }
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -48,6 +60,32 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
     auth?.setSession(null);
     auth?.setIsAuthenticated(false);
     navigate("/home");
+    setMenuOpen(false);
+    setProfileOpen(false);
+  };
+
+  const handleCancelSubscription = () => {
+    alert?.setAlertOptions({
+      title: "Cancelar suscripción",
+      message:
+        "¿Estás seguro de que deseas cancelar tu suscripción? Perderás el acceso al finalizar el periodo actual.",
+      type: "error",
+      onConfirm: async () => {
+        const token = localStorage.getItem("session_jwt");
+        const res = await fetch(
+          `${import.meta.env.VITE_API_SERVER_URL}/v1/api/cancel_subscription`,
+          {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
+        if (res.ok) {
+          subscription?.setIsSubscribed(false);
+        }
+      },
+    });
+    alert?.setShowAlert(true);
+    setProfileOpen(false);
     setMenuOpen(false);
   };
 
@@ -67,7 +105,6 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
       <DesktopView>
         <CustomNavLink to="/privacy">Privacidad</CustomNavLink>
         <CustomNavLink to="/pricing">Precios</CustomNavLink>
-        {/* <CustomNavLink to="/support">Soporte</CustomNavLink> */}
 
         {isAuthenticated ? (
           <>
@@ -76,18 +113,60 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
 
             <Divider />
 
-            <UserPill $usertype={userType}>
-              <Icon iconName="AccountCircle" size={18} customColor="#155dfc" />
-              <span>{emailLabel}</span>
-            </UserPill>
+            {/* Botón de perfil con dropdown */}
+            <ProfileWrapper ref={profileRef}>
+              <ProfileBtn
+                $usertype={userType}
+                onClick={() => setProfileOpen((v) => !v)}
+              >
+                <Icon iconName="AccountCircle" size={18} customColor="#155dfc" />
+                <span>{emailLabel}</span>
+                <Icon
+                  iconName={profileOpen ? "ExpandLess" : "ExpandMore"}
+                  size={16}
+                  customColor="#155dfc"
+                />
+              </ProfileBtn>
 
-            <LogoutBtn
-              onClick={handleLogout}
-              title="Cerrar sesión"
-            >
-              <Icon iconName="Logout" size={18} />
-              <span>Salir</span>
-            </LogoutBtn>
+              {profileOpen && (
+                <ProfileDropdown>
+                  {/* Email completo */}
+                  <ProfileEmailStrip>
+                    <Icon iconName="AccountCircle" size={16} customColor="#155dfc" />
+                    <ProfileEmail>{auth?.session?.email}</ProfileEmail>
+                  </ProfileEmailStrip>
+
+                  <DrawerDivider />
+
+                  {/* Cambiar contraseña */}
+                  <ProfileItem
+                    onClick={() => {
+                      navigate("/auth/resetpasswordinitflow");
+                      setProfileOpen(false);
+                    }}
+                  >
+                    <Icon iconName="Lock" size={16} />
+                    <span>Cambiar contraseña</span>
+                  </ProfileItem>
+
+                  {/* Cancelar suscripción (solo si activa) */}
+                  {isSubscribed && (
+                    <CancelSubBtn onClick={handleCancelSubscription}>
+                      <Icon iconName="Cancel" size={16} customColor="#ef4444" />
+                      <span>Cancelar suscripción</span>
+                    </CancelSubBtn>
+                  )}
+
+                  <DrawerDivider />
+
+                  {/* Cerrar sesión */}
+                  <ProfileLogoutBtn onClick={handleLogout}>
+                    <Icon iconName="Logout" size={16} customColor="#ef4444" />
+                    <span>Cerrar sesión</span>
+                  </ProfileLogoutBtn>
+                </ProfileDropdown>
+              )}
+            </ProfileWrapper>
           </>
         ) : (
           <LoginLink to="/auth/signin">
@@ -146,6 +225,23 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
                   <Icon iconName="CalendarMonth" size={18} />
                   <span>Calendario</span>
                 </DrawerLink>
+
+                <DrawerDivider />
+
+                <DrawerLink
+                  to="/auth/resetpasswordinitflow"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <Icon iconName="Lock" size={18} />
+                  <span>Cambiar contraseña</span>
+                </DrawerLink>
+
+                {isSubscribed && (
+                  <DrawerLogoutBtn onClick={handleCancelSubscription}>
+                    <Icon iconName="Cancel" size={18} customColor="#ef4444" />
+                    <span>Cancelar suscripción</span>
+                  </DrawerLogoutBtn>
+                )}
 
                 <DrawerDivider />
 
@@ -273,7 +369,13 @@ const Divider = styled.div`
   margin: 0 6px;
 `;
 
-const UserPill = styled.div<{ $usertype: UserMode }>`
+// ── Profile dropdown (desktop) ─────────────────────────────────────────────────
+
+const ProfileWrapper = styled.div`
+  position: relative;
+`;
+
+const ProfileBtn = styled.button<{ $usertype: UserMode }>`
   display: flex;
   align-items: center;
   gap: 6px;
@@ -281,36 +383,95 @@ const UserPill = styled.div<{ $usertype: UserMode }>`
   border-radius: 20px;
   font-size: 13px;
   font-weight: 500;
+  cursor: pointer;
   ${textTheme__css}
   background: ${(p) =>
     p.theme.mode === "Dark" ? "rgba(21,93,252,0.12)" : "rgba(21,93,252,0.08)"};
-  border: 1px solid ${(p) =>
-    p.theme.mode === "Dark" ? "rgba(21,93,252,0.3)" : "rgba(21,93,252,0.2)"};
+  border: 1px solid
+    ${(p) =>
+      p.theme.mode === "Dark" ? "rgba(21,93,252,0.3)" : "rgba(21,93,252,0.2)"};
+  transition: background 0.18s;
+
+  &:hover {
+    background: ${(p) =>
+      p.theme.mode === "Dark" ? "rgba(21,93,252,0.2)" : "rgba(21,93,252,0.14)"};
+  }
 `;
 
-const LogoutBtn = styled.button`
+const ProfileDropdown = styled.div`
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 230px;
+  border-radius: 12px;
+  padding: 8px;
+  animation: ${fadeDown} 0.2s ease;
+  z-index: 200;
+  ${sectionTheme__css}
+  ${sectionBorderTheme__css}
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+`;
+
+const ProfileEmailStrip = styled.div`
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: none;
+  gap: 8px;
+  padding: 8px 12px 4px;
+`;
+
+const ProfileEmail = styled.span`
+  font-size: 13px;
+  font-weight: 500;
+  color: #a9a9a9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+`;
+
+const ProfileItem = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
   border: none;
+  background: none;
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  padding: 6px 12px;
-  border-radius: 8px;
-  transition: background 0.18s ease;
+  transition: background 0.15s;
   ${textTheme__css}
 
   &:hover {
-    background: rgba(239, 68, 68, 0.1);
-    color: #ef4444;
-
-    svg {
-      color: #ef4444 !important;
-    }
+    background: ${(p) =>
+      p.theme.mode === "Dark" ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.05)"};
   }
 `;
+
+const CancelSubBtn = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: #ef4444;
+  transition: background 0.15s;
+
+  &:hover {
+    background: rgba(239, 68, 68, 0.1);
+  }
+`;
+
+const ProfileLogoutBtn = styled(CancelSubBtn)``;
+
 
 // ── Mobile ────────────────────────────────────────────────────────────────────
 

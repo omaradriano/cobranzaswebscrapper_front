@@ -11,7 +11,6 @@ import StatTag from "./statCard";
 import PolizasContainer from "./polizasContainer";
 import Button from "./button";
 import Icon from "./icon";
-import Alert from "./modalAlert";
 import SearchBar from "./searchbar";
 
 import {
@@ -34,7 +33,7 @@ const Dashboard: React.FC = () => {
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
   const [maxPages, setMaxPages] = useState(1);
 
-  const [showAnuladasFilter, setAnuladasFilter] = useState(false);
+  const [showAnuladasFilter, setAnuladasFilter] = useState(true);
   const [showAnuladasCheckbox, setShowAnuladasCheckbox] = useState(true);
 
   const [detailsData, setDetailsData] = useState<{
@@ -144,8 +143,6 @@ const Dashboard: React.FC = () => {
 
   return (
     <DashboardContainer>
-      <Alert />
-
       {/* Page header */}
       <DashboardHeader>
         <HeaderLeft>
@@ -166,7 +163,7 @@ const Dashboard: React.FC = () => {
             setFilters({});
             setCurrentPage(1);
             setSearchValue("");
-            setAnuladasFilter(false);
+            setAnuladasFilter(true);
             setShowAnuladasCheckbox(true);
           }}
         />
@@ -178,6 +175,7 @@ const Dashboard: React.FC = () => {
             setCurrentPage(1);
             setFilters({ estatus: "En Vigor" });
             setSearchValue("");
+            setAnuladasFilter(true);
             setShowAnuladasCheckbox(false);
           }}
         />
@@ -201,7 +199,7 @@ const Dashboard: React.FC = () => {
             setCurrentPage(1);
             setFilters({ next_due: "true" });
             setSearchValue("");
-            setAnuladasFilter(false);
+            setAnuladasFilter(true);
             setShowAnuladasCheckbox(true);
           }}
         />
