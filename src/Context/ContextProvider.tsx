@@ -37,6 +37,7 @@ const ContextProvider = ({ children }: { children: React.ReactNode }) => {
   const [session, setSession] = useState<session_claims | null>(null);
   const [dataHasChanged, setDataHasChanged] = useState<number>(0);
   const [isSubscribed, setIsSubscribed] = useState<boolean>(false);
+  const [periodEnd, setPeriodEnd] = useState<string | null>(null);
 
   // 💡 Estado para saber si ya terminamos de validar la sesión y no renderizar a ciegas
   const [loading, setLoading] = useState(true);
@@ -122,9 +123,23 @@ const ContextProvider = ({ children }: { children: React.ReactNode }) => {
             },
           );
           if (sub_req.ok) {
-            const sub_data: { success: boolean; payload: { is_subscribed: boolean } } =
-              await sub_req.json();
+            const sub_data: {
+              success: boolean;
+              payload: {
+                is_subscribed: boolean;
+                cancel_at_period_end?: boolean;
+                current_period_end?: number;
+              };
+            } = await sub_req.json();
             setIsSubscribed(sub_data.payload?.is_subscribed ?? false);
+            if (sub_data.payload?.cancel_at_period_end && sub_data.payload?.current_period_end) {
+              setPeriodEnd(
+                new Date(sub_data.payload.current_period_end * 1000).toLocaleDateString(
+                  "es-MX",
+                  { day: "numeric", month: "long", year: "numeric" },
+                ),
+              );
+            }
           }
         } catch {
           // El endpoint aún no existe o falló; mantiene isSubscribed en false
@@ -153,7 +168,7 @@ const ContextProvider = ({ children }: { children: React.ReactNode }) => {
     >
       <ThemeContext.Provider value={{ theme, setTheme }}>
         <DataChangedContext.Provider value={{ dataHasChanged, setDataHasChanged }}>
-          <SubscriptionContext.Provider value={{ isSubscribed, setIsSubscribed }}>
+          <SubscriptionContext.Provider value={{ isSubscribed, setIsSubscribed, periodEnd, setPeriodEnd }}>
             <ThemeProvider theme={themeValues as DefaultTheme}>
               <UserModeContext.Provider value={"Admin"}>
                 <AlertContext.Provider

@@ -12,6 +12,7 @@ import Icon from "./icon";
 import {
   AlertContext,
   DataChangedContext,
+  SubscriptionContext,
 } from "../Context/ContextConfig";
 
 export interface SpanCardProps {
@@ -46,6 +47,8 @@ const CounterCard: React.FC<SpanCardProps> = ({
 
   const alertContext = useContext(AlertContext);
   const dataChanged = useContext(DataChangedContext);
+  const subscription = useContext(SubscriptionContext);
+  const isSubscribed = subscription?.isSubscribed ?? false;
 
   // Cierra el dropdown solo al hacer click fuera de la card y del dropdown
   useEffect(() => {
@@ -72,6 +75,7 @@ const CounterCard: React.FC<SpanCardProps> = ({
 
   const handleToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!isSubscribed) return;
     if (!showOptions && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       setDropdownPos({
@@ -138,6 +142,7 @@ const CounterCard: React.FC<SpanCardProps> = ({
     <CounterCardCustom
       ref={containerRef}
       $type={!includePayment ? "Default" : DefineCounterColor(count, 5)}
+      $disabled={!isSubscribed}
       onClick={handleToggle}
     >
       {!includePayment ? (
@@ -179,7 +184,7 @@ const fadeDown = keyframes`
 `;
 
 // ── Styles ────────────────────────────────────────────────────────────────────
-const CounterCardCustom = styled.div<{ $type: CardType }>`
+const CounterCardCustom = styled.div<{ $type: CardType; $disabled?: boolean }>`
   display: flex;
   position: relative;
   align-items: center;
@@ -191,13 +196,15 @@ const CounterCardCustom = styled.div<{ $type: CardType }>`
   min-width: 75px;
   ${ButtonConf__SC}
   opacity: 0.9;
-  cursor: pointer;
+  cursor: ${(p) => (p.$disabled ? "default" : "pointer")};
   ${textTheme__css}
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
   transition: opacity 0.15s;
+  opacity: ${(p) => (p.$disabled ? "0.5" : "0.9")};
+  filter: ${(p) => (p.$disabled ? "grayscale(0.4)" : "none")};
 
   &:hover {
-    opacity: 1;
+    opacity: ${(p) => (p.$disabled ? "0.5" : "1")};
   }
 `;
 

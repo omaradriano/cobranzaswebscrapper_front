@@ -19,16 +19,20 @@ import {
 
 import type { PolizaGetItem } from "../Types/types";
 import { useNavigate } from "react-router";
+import { SubscriptionContext } from "../Context/ContextConfig";
 
 const Dashboard: React.FC = () => {
   const theme = useContext(ThemeContext);
   const auth = useContext(AuthContext);
   const dataChanged = useContext(DataChangedContext);
+  const subscription = useContext(SubscriptionContext);
   const navigate = useNavigate();
+  const isSubscribed = subscription?.isSubscribed ?? false;
 
   const [polizasData, setPolizasData] = useState<PolizaGetItem[]>([]);
   const [polizasChanged, setPolizasChanged] = useState<PolizaGetItem[]>([]);
   const [searchValue, setSearchValue] = useState("");
+  const [searchAseguradoValue, setSearchAseguradoValue] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [filters, setFilters] = useState<{ [key: string]: string }>({});
   const [maxPages, setMaxPages] = useState(1);
@@ -43,6 +47,7 @@ const Dashboard: React.FC = () => {
     inactivas: number;
     sin_pago_registrado: number;
     cobertura_activa: number;
+    recientes: number;
   }>({
     total: 0,
     activas: 0,
@@ -50,6 +55,7 @@ const Dashboard: React.FC = () => {
     inactivas: 0,
     sin_pago_registrado: 0,
     cobertura_activa: 0,
+    recientes: 0,
   });
 
   function convertFiltersToString(currentFilters: { [key: string]: string }) {
@@ -143,6 +149,21 @@ const Dashboard: React.FC = () => {
 
   return (
     <DashboardContainer>
+      {/* Banner de suscripción inactiva */}
+      {!isSubscribed && (
+        <SubscriptionBanner>
+          <BannerLeft>
+            <Icon iconName="LockOutlined" size={20} customColor="#d97706" />
+            <BannerText>
+              No tienes una suscripción activa. El registro de pagos y el calendario están deshabilitados.
+            </BannerText>
+          </BannerLeft>
+          <BannerAction onClick={() => navigate("/pricing")}>
+            Reactivar suscripción
+          </BannerAction>
+        </SubscriptionBanner>
+      )}
+
       {/* Page header */}
       <DashboardHeader>
         <HeaderLeft>
@@ -163,6 +184,7 @@ const Dashboard: React.FC = () => {
             setFilters({});
             setCurrentPage(1);
             setSearchValue("");
+            setSearchAseguradoValue("");
             setAnuladasFilter(true);
             setShowAnuladasCheckbox(true);
           }}
@@ -175,6 +197,7 @@ const Dashboard: React.FC = () => {
             setCurrentPage(1);
             setFilters({ estatus: "En Vigor" });
             setSearchValue("");
+            setSearchAseguradoValue("");
             setAnuladasFilter(true);
             setShowAnuladasCheckbox(false);
           }}
@@ -187,6 +210,7 @@ const Dashboard: React.FC = () => {
             setCurrentPage(1);
             setFilters({ estatus: "Anulada" });
             setSearchValue("");
+            setSearchAseguradoValue("");
             setAnuladasFilter(false);
             setShowAnuladasCheckbox(false);
           }}
@@ -199,6 +223,20 @@ const Dashboard: React.FC = () => {
             setCurrentPage(1);
             setFilters({ next_due: "true" });
             setSearchValue("");
+            setSearchAseguradoValue("");
+            setAnuladasFilter(true);
+            setShowAnuladasCheckbox(true);
+          }}
+        />
+        <StatTag
+          amount={detailsData.recientes}
+          title="Últ. modificados"
+          type="DefaultBlue"
+          filter={() => {
+            setCurrentPage(1);
+            setFilters({ recent: "true" });
+            setSearchValue("");
+            setSearchAseguradoValue("");
             setAnuladasFilter(true);
             setShowAnuladasCheckbox(true);
           }}
@@ -213,6 +251,15 @@ const Dashboard: React.FC = () => {
           setCurrentPage={setCurrentPage}
           searchValue={searchValue}
           setSearchValue={setSearchValue}
+        />
+        <SearchBar
+          stateValue={filters}
+          stateChangeValue={setFilters}
+          setCurrentPage={setCurrentPage}
+          searchValue={searchAseguradoValue}
+          setSearchValue={setSearchAseguradoValue}
+          filterKey="nombre_asegurado"
+          placeholder="Buscar asegurado..."
         />
 
         {showAnuladasCheckbox && (
@@ -473,6 +520,51 @@ const DashboardTitle = styled.h1`
 const DashboardText = styled.p<{ $theme: PreferedScheme }>`
   font-size: 14px;
   color: ${(p) => (p.$theme === "Dark" ? "#64748b" : "#64748b")};
+`;
+
+const SubscriptionBanner = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+`;
+
+const BannerLeft = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+`;
+
+const BannerText = styled.p`
+  font-size: 13px;
+  font-weight: 500;
+  color: #d97706;
+  line-height: 1.4;
+`;
+
+const BannerAction = styled.button`
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+
+  &:hover {
+    background: rgba(245, 158, 11, 0.18);
+  }
 `;
 
 export { DashboardHeader, DashboardTitle, DashboardText, DashboardContainer };

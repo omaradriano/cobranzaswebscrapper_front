@@ -5,16 +5,14 @@ import { borderTheme__css } from "../styles/CssComponents";
 
 interface SearchBarProps {
   stateValue: { [key: string]: string };
-
   stateChangeValue: React.Dispatch<
     React.SetStateAction<{ [key: string]: string }>
   >;
-
   setCurrentPage: React.Dispatch<React.SetStateAction<number>>;
-
   searchValue: string;
-
   setSearchValue: React.Dispatch<React.SetStateAction<string>>;
+  filterKey?: string;
+  placeholder?: string;
 }
 
 const SearchBar: React.FC<SearchBarProps> = ({
@@ -23,25 +21,22 @@ const SearchBar: React.FC<SearchBarProps> = ({
   setCurrentPage,
   searchValue,
   setSearchValue,
+  filterKey = "numpoliza",
+  placeholder = "Buscar póliza...",
 }) => {
   const handleSearch = () => {
     setCurrentPage(1);
 
     if (!searchValue.trim()) {
-      const newState = {
-        ...stateValue,
-      };
-
-      delete newState.numpoliza;
-
+      const newState = { ...stateValue };
+      delete newState[filterKey];
       stateChangeValue(newState);
-
       return;
     }
 
     stateChangeValue({
       ...stateValue,
-      numpoliza: searchValue.trim(),
+      [filterKey]: searchValue.trim(),
     });
   };
 
@@ -49,7 +44,7 @@ const SearchBar: React.FC<SearchBarProps> = ({
     <SearchBarContainer>
       <SearchInput
         value={searchValue}
-        placeholder="Buscar póliza..."
+        placeholder={placeholder}
         onChange={(e) => setSearchValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {

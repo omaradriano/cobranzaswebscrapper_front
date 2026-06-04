@@ -3,10 +3,10 @@ import Header from "./components/header";
 import GlobalStyle from "./styles/GlobalStyles";
 import ContextProvider from "./Context/ContextProvider";
 import Dashboard from "./components/dashboard";
-import { useContext } from "react";
-import { ThemeContext, type PreferedScheme } from "./Context/ContextConfig";
+import { useContext, useEffect } from "react";
+import { ThemeContext, SubscriptionContext, type PreferedScheme } from "./Context/ContextConfig";
 import AuthView from "./components/authview";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useNavigate } from "react-router";
 import Home from "./components/home";
 import Calendar from "./components/calendar/Calendar";
 import PrivacyPolicy from "./components/PrivacyPolicy";
@@ -35,7 +35,7 @@ function App() {
         <Route path="auth/loggedin" element={<AuthView mode="LoggedIn"/>}></Route>
         <Route path="auth/emailsended" element={<AuthView mode="EmailSended"/>}></Route>
         <Route path="auth/verifiedaccount" element={<AuthView mode="Verified"/>}></Route>
-        <Route path="calendar" element={<Calendar />}></Route>
+        <Route path="calendar" element={<SubscriptionGuard><Calendar /></SubscriptionGuard>}></Route>
         <Route path="privacy" element={<PrivacyPolicy />}></Route>
         <Route path="pricing" element={<Pricing />}></Route>
         <Route path="support" element={<Support />}></Route>
@@ -48,6 +48,18 @@ function App() {
 const GlobalStyleWithTheme = () => {
   const theme = useContext(ThemeContext);
   return <GlobalStyle $theme={(theme?.theme as PreferedScheme) ?? "Dark"} />;
+};
+
+const SubscriptionGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const subscription = useContext(SubscriptionContext);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!subscription?.isSubscribed) navigate("/pricing");
+  }, [subscription?.isSubscribed, navigate]);
+
+  if (!subscription?.isSubscribed) return null;
+  return <>{children}</>;
 };
 
 export default App;

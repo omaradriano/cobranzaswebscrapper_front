@@ -80,7 +80,26 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
           },
         );
         if (res.ok) {
-          subscription?.setIsSubscribed(false);
+          const data: { success: boolean; payload: { current_period_end: number } } =
+            await res.json();
+
+          const formattedDate = data.payload?.current_period_end
+            ? new Date(data.payload.current_period_end * 1000).toLocaleDateString(
+                "es-MX",
+                { day: "numeric", month: "long", year: "numeric" },
+              )
+            : null;
+
+          if (formattedDate) subscription?.setPeriodEnd(formattedDate);
+
+          alert?.setAlertOptions({
+            title: "Suscripción cancelada",
+            message: formattedDate
+              ? `Tu suscripción ha sido cancelada. Tendrás acceso hasta el ${formattedDate}.`
+              : "Tu suscripción ha sido cancelada correctamente.",
+            type: "success",
+          });
+          alert?.setShowAlert(true);
         }
       },
     });
@@ -150,7 +169,7 @@ const Header: React.FC<HeaderProps> = ({ userType = "Admin" }) => {
                   </ProfileItem>
 
                   {/* Cancelar suscripción (solo si activa) */}
-                  {isSubscribed && (
+                  {isSubscribed && !subscription?.periodEnd && (
                     <CancelSubBtn onClick={handleCancelSubscription}>
                       <Icon iconName="Cancel" size={16} customColor="#ef4444" />
                       <span>Cancelar suscripción</span>

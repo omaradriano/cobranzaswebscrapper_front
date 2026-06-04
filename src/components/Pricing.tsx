@@ -219,6 +219,22 @@ const CheckoutButton = styled.button`
   }
 `;
 
+const CancelledNotice = styled.div`
+  width: 100%;
+  padding: 0.95rem 1.5rem;
+  border-radius: 12px;
+  border: 1.5px solid rgba(245, 158, 11, 0.3);
+  background: rgba(245, 158, 11, 0.07);
+  color: #d97706;
+  font-size: 0.9rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-align: center;
+`;
+
 const AlreadySubscribed = styled.div`
   width: 100%;
   padding: 0.95rem 1.5rem;
@@ -332,6 +348,7 @@ const FAQ_ITEMS = [
 const Pricing: React.FC = () => {
   const subscription = useContext(SubscriptionContext);
   const isSubscribed = subscription?.isSubscribed ?? false;
+  const periodEnd = subscription?.periodEnd ?? null;
 
   // Estados para controlar el flujo de la petición
   const [loading, setLoading] = useState<boolean>(false);
@@ -359,7 +376,7 @@ const Pricing: React.FC = () => {
           Authorization: `Bearer ${session_token}`,
         },
         body: JSON.stringify({
-          amount: 10000,
+          amount: 19900,
           currency: 'mxn',
           description: 'Descripción para pago mensual jeje'
         }),
@@ -422,7 +439,7 @@ const Pricing: React.FC = () => {
 
           <PriceRow>
             <PriceCurrency>$</PriceCurrency>
-            <PriceAmount>99</PriceAmount>
+            <PriceAmount>199</PriceAmount>
             <PricePeriod>/ mes</PricePeriod>
           </PriceRow>
           <PricingNote>
@@ -466,10 +483,17 @@ const Pricing: React.FC = () => {
           )}
 
           {isSubscribed ? (
-            <AlreadySubscribed>
-              <Icon iconName="CheckCircle" size={18} />
-              Suscripción activa
-            </AlreadySubscribed>
+            periodEnd ? (
+              <CancelledNotice>
+                <Icon iconName="EventBusy" size={18} customColor="#f59e0b" />
+                Acceso activo hasta el {periodEnd}
+              </CancelledNotice>
+            ) : (
+              <AlreadySubscribed>
+                <Icon iconName="CheckCircle" size={18} />
+                Suscripción activa
+              </AlreadySubscribed>
+            )
           ) : (
             <CheckoutButton onClick={handleCheckout} disabled={loading}>
               <Icon iconName="CreditCard" size={18} customColor="#fff" />

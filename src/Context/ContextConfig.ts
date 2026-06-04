@@ -33,4 +33,6 @@ export const DataChangedContext = createContext<{
 export const SubscriptionContext = createContext<{
   isSubscribed: boolean;
   setIsSubscribed: React.Dispatch<React.SetStateAction<boolean>>;
+  periodEnd: string | null;
+  setPeriodEnd: React.Dispatch<React.SetStateAction<string | null>>;
 } | null>(null)
