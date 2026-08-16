@@ -20,7 +20,7 @@ function validatePassword(password: string) {
 }
 
 function validateNoAsesor(no_asesor:string): boolean {
-    const no_asesor_reg = /^[0-9]{6}$/;
+    const no_asesor_reg = /^[0-9]{2,7}$/;
     return no_asesor_reg.test(no_asesor);
 }
 

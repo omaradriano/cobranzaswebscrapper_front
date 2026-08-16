@@ -16,7 +16,7 @@ import {
   calculateDaysUntilLimit,
   formatDate,
 } from "../functions/globalFunctions";
-import { AuthContext } from "../Context/ContextConfig";
+import { AlertContext, AuthContext, DataChangedContext } from "../Context/ContextConfig";
 import { useNavigate } from "react-router";
 
 type FormaPago = "MENSUAL" | "TRIMESTRAL" | "SEMESTRAL" | "ANUAL";
@@ -63,6 +63,8 @@ const Modal: React.FC<ModalProps> = ({
   const [editFields, setEditFields] =
     useState<EditableFields>(getInitialFields());
   const auth = useContext(AuthContext);
+  const alertContext = useContext(AlertContext);
+  const dataChanged = useContext(DataChangedContext);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -77,13 +79,14 @@ const Modal: React.FC<ModalProps> = ({
 
   const handleDiaCobroChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value.replace(/\D/g, "");
-    const num = raw === "" ? 0 : parseInt(raw, 10);
-    setEditFields((prev) => ({ ...prev, diaCobro: num }));
+    let num = raw === "" ? 0 : parseInt(raw, 10);
+    if (num > 31) num = 31;
+    setEditFields((prev) => ({ ...prev, dia_cobro: num }));
   };
 
   const handleDiaCobroBlur = (e: React.FocusEvent<HTMLInputElement>) => {
     if (e.target.value === "" || isNaN(Number(e.target.value))) {
-      setEditFields((prev) => ({ ...prev, diaCobro: 0 }));
+      setEditFields((prev) => ({ ...prev, dia_cobro: 0 }));
     }
   };
 
@@ -94,16 +97,24 @@ const Modal: React.FC<ModalProps> = ({
   //   }));
   // };
 
-  const handleGuardar = async () => {
+  const handleGuardar = () => {
+    alertContext?.setAlertOptions({
+      title: "Confirmar cambios",
+      message: `Se actualizará el día de cobro a ${editFields.dia_cobro} para la póliza ${polizaData.num_poliza}. ¿Desea continuar?`,
+      type: "success",
+      onConfirm: saveDiaCobro,
+    });
+    alertContext?.setShowAlert(true);
+  };
+
+  const saveDiaCobro = async () => {
     const session_token = localStorage.getItem("session_jwt");
     if (!session_token) {
       auth?.setIsAuthenticated(false);
       navigate("/home");
-      return null;
+      return;
     }
-    console.log("Aqui se envian los datos actualizados");
     try {
-      console.log(JSON.stringify(editFields));
       const response = await fetch(
         `${import.meta.env.VITE_API_SERVER_URL}/v1/scrapping/poliza`,
         {
@@ -112,14 +123,39 @@ const Modal: React.FC<ModalProps> = ({
             "Content-Type": "application/json",
             Authorization: `Bearer ${session_token}`,
           },
-          body: JSON.stringify({ ...editFields }),
+          body: JSON.stringify({
+            numpoliza: polizaData.num_poliza,
+            dia_cobro: editFields.dia_cobro,
+          }),
         },
       );
 
-      const response_json = await response.json();
-      console.log(response_json);
-    } catch (error) {
-      console.log(error);
+      const data = await response.json();
+      if (!data.success) {
+        alertContext?.setAlertOptions({
+          title: "Error",
+          message: data.message || "Error al guardar cambios",
+          type: "error",
+        });
+        alertContext?.setShowAlert(true);
+        return;
+      }
+
+      dataChanged?.setDataHasChanged((prev) => prev + 1);
+      setModalOpen(false);
+      alertContext?.setAlertOptions({
+        title: "Cambios guardados",
+        message: "El día de cobro ha sido actualizado correctamente",
+        type: "success",
+      });
+      alertContext?.setShowAlert(true);
+    } catch {
+      alertContext?.setAlertOptions({
+        title: "Error",
+        message: "Error de conexión al guardar cambios",
+        type: "error",
+      });
+      alertContext?.setShowAlert(true);
     }
   };
 
@@ -179,7 +215,6 @@ const Modal: React.FC<ModalProps> = ({
                         type="text"
                         inputMode="numeric"
                         pattern="[0-9]*"
-                        disabled
                         value={String(
                           editFields.dia_cobro === 0
                             ? ""

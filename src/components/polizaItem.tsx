@@ -12,7 +12,7 @@ import {
 } from "../styles/CssComponents";
 import Button from "./button";
 import SpanCard from "./spanCard";
-import CounterCard from "./counterCard";
+import CounterCard from "./counterCard.js";
 import { calculateDaysUntilLimit } from "../functions/globalFunctions";
 
 export interface PolizaItemProps {
@@ -43,7 +43,7 @@ const PolizaItem: React.FC<PolizaItemProps> = ({
             <MayorText>{data.num_poliza}</MayorText>
             <div>
               <CounterCard
-                parentContainer={"Row"}
+                parentContainer="Row"
                 includePayment={data.payment_exist === "" ? false : true}
                 label={"Días para corte"}
                 count={calculateDaysUntilLimit(data.next_payment)}
@@ -85,7 +85,7 @@ const PolizaItem: React.FC<PolizaItemProps> = ({
           </div>
           <NotificationDiv>
             <CounterCard
-              parentContainer={"Row"}
+              parentContainer="Row"
               includePayment={data.payment_exist === "" ? false : true}
               count={calculateDaysUntilLimit(data.next_payment)}
               paymentdata={{

@@ -230,7 +230,7 @@ const Dashboard: React.FC = () => {
         />
         <StatTag
           amount={detailsData.recientes}
-          title="Últ. modificados"
+          title="Modificados recientemente"
           type="DefaultBlue"
           filter={() => {
             setCurrentPage(1);
@@ -356,6 +356,8 @@ const StatContainer = styled.div`
   display: flex;
   gap: 12px;
   flex-wrap: wrap;
+  /* align-items: center; */
+  justify-content: center;
 `;
 
 const FiltersBar = styled.div<{ $isDark: boolean }>`

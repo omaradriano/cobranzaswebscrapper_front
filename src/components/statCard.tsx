@@ -32,7 +32,8 @@ const StatCardCustom = styled.div<{
 
   display: flex;
   flex-direction: column;
-  flex: 1;
+  /* flex: 1; */
+  flex: 1 0 calc(33.333% - 11px);
   justify-content: space-between;
   align-items: flex-start;
   height: 80px;
